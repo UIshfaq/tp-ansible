@@ -1,0 +1,64 @@
+---
+- name: Setup Docker et Python
+  hosts: all
+  become: yes
+  tasks:
+    - name: install packages required by docker
+      apt:
+        update_cache: yes
+        state: latest
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gpg-agent
+          - software-properties-common
+
+    - name: create keyrings directory
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: download docker GPG key
+      get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: '0644'
+
+    - name: add docker apt repo
+      apt_repository:
+        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+
+    - name: install docker
+      apt:
+        update_cache: yes
+        state: latest
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+
+    - name: install python3-pip
+      apt:
+        update_cache: yes
+        state: latest
+        name: python3-pip
+
+    - name: install docker python module
+      pip:
+        name: docker
+        extra_args: --break-system-packages
+
+
+    - name: pull hello-world image
+      community.docker.docker_image:
+        name: hello-world
+        source: pull
+
+    - name: run hello-world container
+      community.docker.docker_container:
+        name: hello-world
+        image: hello-world
+        state: started

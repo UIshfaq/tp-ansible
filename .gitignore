@@ -1,0 +1,6 @@
+venv/
+ssh_keys/
+files/*.key
+*.pem
+inventory_ec2.yml
+__pycache__/

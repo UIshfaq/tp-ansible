@@ -1,0 +1,48 @@
+- name: Génération clé SSH et déploiement EC2
+  hosts: localhost
+  gather_facts: no
+  vars:
+    ssh_key_name: ansible_key 
+    ssh_key_path: ssh_keys/my_ansible_key 
+    subnet_id: subnet-05bbc59b05fe981fe
+    security_group_id: sg-01ebb333bdee40e0b
+    ami_id: ami-0be40a46b4111e7f5
+    region: eu-west-3
+
+  tasks:
+    - name: Préparer répertoire des clés
+      file:
+        path: ssh_keys
+        state: directory
+        mode: '0700'
+
+
+    - name: Lancer une EC2
+      amazon.aws.ec2_instance:
+        name: demo-ec2
+        key_name: "{{ ssh_key_name }}"
+        instance_type: t3.micro
+        image_id: "{{ ami_id }}"
+        region: "{{ region }}"
+        wait: yes
+        network_interfaces:
+          - device_index: 0
+            subnet_id: "{{ subnet_id }}"
+            assign_public_ip: yes
+            groups:
+              - "{{ security_group_id }}"
+      register: ec2
+
+    - name: Générer un fichier d'inventaire
+      copy:
+        dest: inventory_ec2.yml
+        content: |
+          all:
+            hosts:
+              {{ ec2.instances[0].public_ip_address }}:
+                ansible_user: ubuntu
+                ansible_ssh_private_key_file: ssh_keys/my_ansible_key
+
+    - name: Afficher l'IP de l'instance
+      debug:
+        msg: "Instance lancée : {{ ec2.instances[0].public_ip_address }}"
